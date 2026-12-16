@@ -104,13 +104,34 @@
     }}),{threshold:.22});
     all('.study,.sprints,.cue-demo').forEach(el=>obs.observe(el));
   }
-  const video=one('[data-video-src]'),url=video.dataset.videoSrc.trim();
-  if(url){
-    const isMovie=/\.(mp4|webm|mov)(\?|$)/i.test(url);
-    const media=document.createElement(isMovie?'video':'iframe');
-    media.title='Tick-Tock project video';
-    if(isMovie){media.controls=true;media.playsInline=true;media.preload='metadata'}
-    else{media.allowFullscreen=true;media.allow='fullscreen; picture-in-picture';media.loading='lazy'}
-    media.src=url;video.replaceChildren(media);
+  // Both links still open the team's YouTube video if the local player cannot run.
+  const film=one('#film'),player=one('#demo-film'),closeFilm=one('#film-close');
+  const backup=one('.film-backup',film);
+  let opener;
+  function unavailable(){
+    player.hidden=true;
+    one('.film-error',film).hidden=false;
+    if(film.open)backup.focus();
   }
+  player.addEventListener('error',unavailable);
+  all('[data-play-film]').forEach(link=>link.addEventListener('click',ev=>{
+    if(ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey||ev.button!==0 ||
+       !film.showModal||player.error||!player.canPlayType('video/mp4'))return;
+    ev.preventDefault();
+    opener=link;
+    film.showModal();
+    if(!player.hasAttribute('src'))player.src='assets/tick-tock.mp4';
+    if(player.ended)player.currentTime=0;
+    player.play().catch(err=>{
+      if(err.name==='NotSupportedError')unavailable();
+      else if(film.open)player.focus();
+    });
+  }));
+  closeFilm.onclick=()=>film.close();
+  film.onclick=e=>{if(e.target===film)film.close()};
+  backup.addEventListener('click',()=>player.pause());
+  film.addEventListener('close',()=>{
+    player.pause();
+    if(opener)opener.focus({preventScroll:true});
+  });
 })();
